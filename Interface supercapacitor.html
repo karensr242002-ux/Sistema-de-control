@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supercapacitor - Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        h1 { text-align: center; color: #fff; margin-bottom: 5px; font-size: 1.8rem; }
+        .subtitle { text-align: center; color: #8899aa; margin-bottom: 20px; font-size: 0.9rem; }
+        
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 20px; }
+        .card {
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 15px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .card-title { color: #8899aa; font-size: 11px; text-transform: uppercase; letter-spacing: 2px; }
+        .card-value { color: #fff; font-size: 28px; font-weight: bold; }
+        .card-unit { font-size: 14px; color: #8899aa; }
+        .estado-texto { font-size: 20px; font-weight: bold; margin-top: 5px; }
+        .CHARGING { color: #f39c12; }
+        .DISCHARGING { color: #3498db; }
+        .INACTIVE { color: #95a5a6; }
+        .COMPLETED { color: #2ecc71; }
+        
+        .chart-container { background: rgba(255,255,255,0.05); border-radius: 20px; padding: 15px; margin-bottom: 20px; }
+        .chart-title { color: #fff; margin-bottom: 12px; font-size: 14px; font-weight: bold; }
+        canvas { max-height: 320px; width: 100%; }
+        .two-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        
+        .table-container, .hist-table-container {
+            background: rgba(0,0,0,0.3);
+            border-radius: 20px;
+            padding: 15px;
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+        
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            color: #fff; 
+            font-size: 13px;
+            font-family: 'Courier New', monospace;
+        }
+        
+        th, td { 
+            padding: 10px 8px; 
+            text-align: center; 
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        th { 
+            background: rgba(0,0,0,0.6);
+            position: sticky; 
+            top: 0; 
+            color: #8899aa;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 11px;
+        }
+        
+        tbody tr:hover {
+            background: rgba(255,255,255,0.05);
+        }
+        
+        .status-charging { color: #f39c12; font-weight: bold; }
+        .status-discharging { color: #3498db; font-weight: bold; }
+        .status-completed { color: #2ecc71; }
+        
+        .control-panel { display: flex; gap: 15px; justify-content: center; margin-bottom: 20px; flex-wrap: wrap; }
+        .btn-control {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+            color: white;
+        }
+        .btn-charge { background: linear-gradient(135deg, #f39c12, #e67e22); }
+        .btn-discharge { background: linear-gradient(135deg, #3498db, #2980b9); }
+        .btn-stop { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+        .btn-control:hover { transform: scale(1.05); }
+        .btn-control:active { transform: scale(0.98); }
+        
+        .footer { text-align: center; color: #8899aa; margin-top: 20px; font-size: 11px; }
+        @media (max-width: 768px) { .two-columns { grid-template-columns: 1fr; } .btn-control { padding: 8px 20px; font-size: 14px; } }
+        
+        .status-badge { 
+            display: inline-block; 
+            padding: 4px 12px; 
+            border-radius: 20px; 
+            font-size: 12px; 
+            margin-left: 10px;
+            font-weight: bold;
+        }
+        .connected { background: #2ecc71; color: #1a1a2e; }
+        .disconnected { background: #e74c3c; color: white; }
+        
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 10px;
+            animation: fadeOut 3s forwards;
+            z-index: 1000;
+        }
+        @keyframes fadeOut { 0% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+        
+        select {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            background: #0a0a1a;
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            margin-bottom: 20px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        select option {
+            background: #1a1a2e;
+            color: white;
+            padding: 10px;
+        }
+        select option.charge-option { color: #f39c12; }
+        select option.discharge-option { color: #3498db; }
+        select:hover { border-color: #2ecc71; }
+        
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .stat-card { background: rgba(0,0,0,0.3); border-radius: 12px; padding: 10px; text-align: center; }
+        .stat-label { font-size: 10px; color: #8899aa; text-transform: uppercase; letter-spacing: 1px; }
+        .stat-value { font-size: 14px; color: #fff; font-weight: bold; }
+        
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+            margin-bottom: 20px;
+        }
+        .btn-delete {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            cursor: pointer;
+            width: 48%;
+            font-weight: bold;
+        }
+        .btn-delete:hover { transform: scale(1.02); }
+        .btn-download {
+            background: linear-gradient(135deg, #27ae60, #2ecc71);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-size: 14px;
+            cursor: pointer;
+            width: 48%;
+            font-weight: bold;
+        }
+        .btn-download:hover { transform: scale(1.02); }
+        
+        tbody tr:nth-child(even) {
+            background: rgba(255,255,255,0.02);
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>⚡ Supercapacitor System</h1>
+        <div class="subtitle">
+            Real Time & Historical Data 
+            <span id="statusBadge" class="status-badge disconnected">Connecting...</span>
+        </div>
+        
+        <div class="control-panel">
+            <button class="btn-control btn-charge" onclick="sendCommand('carga')">▶ Start Charging</button>
+            <button class="btn-control btn-discharge" onclick="sendCommand('descarga')">▶ Start Discharging</button>
+            <button class="btn-control btn-stop" onclick="sendCommand('parar')">⏹ Stop</button>
+        </div>
+        
+        <div class="grid">
+            <div class="card"><div class="card-title">Input Voltage</div><div class="card-value" id="v_entrada">--<span class="card-unit"> V</span></div></div>
+            <div class="card"><div class="card-title">Supercap Voltage</div><div class="card-value" id="v_banco">--<span class="card-unit"> V</span></div></div>
+            <div class="card"><div class="card-title">Current</div><div class="card-value" id="corriente">--<span class="card-unit"> mA</span></div></div>
+            <div class="card"><div class="card-title">Power</div><div class="card-value" id="potencia">--<span class="card-unit"> W</span></div></div>
+            <div class="card">
+                <div class="card-title">Status</div>
+                <div class="estado-texto" id="estado">--</div>
+                <div style="font-size: 11px; color: #8899aa; margin-top: 5px;" id="ultimaActualizacion">Last update: --</div>
+            </div>
+            <div class="card"><div class="card-title">Process Time</div><div class="card-value" id="tiempo_proceso">--<span class="card-unit"> s</span></div></div>
+        </div>
+        
+        <div class="two-columns">
+            <div class="chart-container"><div class="chart-title">📈 Voltage vs Time</div><canvas id="voltajesChart"></canvas></div>
+            <div class="chart-container"><div class="chart-title">📈 Current vs Power</div><canvas id="potenciasChart"></canvas></div>
+        </div>
+        
+        <div class="table-container">
+            <div class="chart-title">Current Process</div>
+            <table id="tabla">
+                <thead>
+                    <tr style="background: #0a0a1a;">
+                        <th>Time (s)</th>
+                        <th>Input Voltage (V)</th>
+                        <th>Supercap Voltage (V)</th>
+                        <th>Current (mA)</th>
+                        <th>Power (W)</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaBody">
+                    <tr><td colspan="6" style="text-align: center; color: #8899aa;">Waiting for process to start...<br>Press a button on the ESP32 or on the web</td></tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="chart-title" style="margin-top: 20px;">📋 Test History</div>
+        <select id="historialSelect" onchange="loadTest()">
+            <option value="">-- Select a test --</option>
+        </select>
+        
+        <div id="statsPanel" style="display:none;">
+            <div class="stats-grid" id="statsGrid"></div>
+            <div class="button-group">
+                <button class="btn-download" onclick="downloadCSV()">📥 Download CSV</button>
+                <button class="btn-delete" onclick="deleteTest()">🗑 Delete Test</button>
+            </div>
+        </div>
+        
+        <div id="histGraficas" style="display:none;">
+            <div class="two-columns">
+                <div class="chart-container"><div class="chart-title">📈 Voltage vs Time</div><canvas id="histVoltajesChart"></canvas></div>
+                <div class="chart-container"><div class="chart-title">📈 Current vs Power</div><canvas id="histPotenciaChart"></canvas></div>
+            </div>
+        </div>
+        
+        <div id="histTablaContainer" style="display:none;">
+            <div class="hist-table-container">
+                <div class="chart-title">Historical Data</div>
+                <table id="histTabla">
+                    <thead>
+                        <tr style="background: #0a0a1a;">
+                            <th>Time (s)</th>
+                            <th>Input Voltage (V)</th>
+                            <th>Supercap Voltage (V)</th>
+                            <th>Current (mA)</th>
+                            <th>Power (W)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="histTablaBody">
+                         <tr><td colspan="5" style="text-align: center; color: #8899aa;">Select a test to view data</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <div class="footer">Time measured in seconds from process start | Current in mA | Data from Firebase</div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+        import { getDatabase, ref, onValue, get, set, remove } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-database.js";
+        
+        const firebaseConfig = {
+            apiKey: "AIzaSyB30UW6C8WTjaozxHRpV9Ue_zyBwcziT6U",
+            authDomain: "supercapacitores-1a10e.firebaseapp.com",
+            databaseURL: "https://supercapacitores-1a10e-default-rtdb.firebaseio.com",
+            projectId: "supercapacitores-1a10e",
+            storageBucket: "supercapacitores-1a10e.firebasestorage.app"
+        };
+        
+        const app = initializeApp(firebaseConfig);
+        const database = getDatabase(app);
+        
+        // ============================================
+        // VARIABLES
+        // ============================================
+        let voltajesChart, potenciasChart;
+        let historialChart1, historialChart2;
+        let processStartTime = null;
+        let processActive = false;
+        let currentMode = null;
+        let lastStatus = "";
+        let savedTests = [];
+        let currentTestId = null;
+        let currentTestData = [];
+        
+        let times = [];
+        let inputVoltages = [];
+        let supercapVoltages = [];
+        let currents = [];
+        let powers = [];
+        
+        let lastHeartbeat = Date.now();
+        
+        // ============================================
+        // FUNCIONES AUXILIARES
+        // ============================================
+        function convertToMilliamps(current) {
+            if (current === undefined || current === null) return 0;
+            return current;
+        }
+        
+        function showToast(msg) {
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+        
+        // ============================================
+        // HEARTBEAT LISTENER
+        // ============================================
+        const heartbeatRef = ref(database, '/heartbeat');
+        onValue(heartbeatRef, (snapshot) => {
+            const data = snapshot.val();
+            if (data && data.timestamp) {
+                lastHeartbeat = data.timestamp;
+                const diff = Math.floor((Date.now() - lastHeartbeat) / 1000);
+                document.getElementById('ultimaActualizacion').textContent = `Last update: ${diff}s ago`;
+                document.getElementById('statusBadge').className = 'status-badge connected';
+                document.getElementById('statusBadge').innerHTML = 'Firebase Connected';
+            }
+        });
+        
+        // ============================================
+        // INIT CHARTS
+        // ============================================
+        function initCharts() {
+            const ctxV = document.getElementById('voltajesChart').getContext('2d');
+            voltajesChart = new Chart(ctxV, {
+                type: 'line',
+                data: { labels: [], datasets: [
+                    { label: 'Input Voltage (V)', data: [], borderColor: '#f39c12', tension: 0.3, fill: false },
+                    { label: 'Supercap Voltage (V)', data: [], borderColor: '#2ecc71', tension: 0.3, fill: false }
+                ]},
+                options: {
+                    responsive: true,
+                    plugins: { legend: { labels: { color: '#fff' } } },
+                    scales: { 
+                        x: { title: { display: true, text: 'Time (seconds)', color: '#fff' }, ticks: { color: '#fff' } },
+                        y: { ticks: { color: '#fff' }, title: { display: true, text: 'Voltage (V)', color: '#fff' } }
+                    }
+                }
+            });
+            
+            const ctxP = document.getElementById('potenciasChart').getContext('2d');
+            potenciasChart = new Chart(ctxP, {
+                type: 'line',
+                data: { labels: [], datasets: [
+                    { label: 'Current (mA)', data: [], borderColor: '#3498db', tension: 0.3, fill: false, yAxisID: 'y' },
+                    { label: 'Power (W)', data: [], borderColor: '#e74c3c', tension: 0.3, fill: false, yAxisID: 'y1' }
+                ]},
+                options: {
+                    responsive: true,
+                    plugins: { legend: { labels: { color: '#fff' } } },
+                    scales: {
+                        x: { title: { display: true, text: 'Time (seconds)', color: '#fff' }, ticks: { color: '#fff' } },
+                        y: { ticks: { color: '#fff' }, title: { display: true, text: 'Current (mA)', color: '#fff' } },
+                        y1: { position: 'right', ticks: { color: '#e74c3c' }, title: { display: true, text: 'Power (W)', color: '#e74c3c' } }
+                    }
+                }
+            });
+        }
+        
+        function resetCurrentProcess() {
+            times = [];
+            inputVoltages = [];
+            supercapVoltages = [];
+            currents = [];
+            powers = [];
+            
+            voltajesChart.data.labels = [];
+            voltajesChart.data.datasets[0].data = [];
+            voltajesChart.data.datasets[1].data = [];
+            voltajesChart.update();
+            
+            potenciasChart.data.labels = [];
+            potenciasChart.data.datasets[0].data = [];
+            potenciasChart.data.datasets[1].data = [];
+            potenciasChart.update();
+            
+            const tbody = document.getElementById('tablaBody');
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: #8899aa;">Waiting for process to start...<br>Press a button on the ESP32 or on the web</td></tr>';
+            document.getElementById('tiempo_proceso').innerHTML = '--<span class="card-unit"> s</span>';
+        }
+        
+        // ============================================
+        // UPDATE DASHBOARD
+        // ============================================
+        function updateDashboard(data) {
+            const status = data.estado || 'INACTIVE';
+            
+            const current_mA = data.corriente || 0;
+            
+            document.getElementById('v_entrada').innerHTML = (data.voltaje_entrada || 0).toFixed(2) + '<span class="card-unit"> V</span>';
+            document.getElementById('v_banco').innerHTML = (data.voltaje_banco || 0).toFixed(2) + '<span class="card-unit"> V</span>';
+            document.getElementById('corriente').innerHTML = current_mA.toFixed(1) + '<span class="card-unit"> mA</span>';
+            document.getElementById('potencia').innerHTML = (data.potencia || 0).toFixed(2) + '<span class="card-unit"> W</span>';
+            document.getElementById('estado').innerHTML = status;
+            document.getElementById('estado').className = 'estado-texto ' + status;
+            
+            if ((status === 'CHARGING' || status === 'DISCHARGING')) {
+                if (!processActive || lastStatus !== status) {
+                    processActive = true;
+                    currentMode = status;
+                    processStartTime = Date.now();
+                    resetCurrentProcess();
+                    console.log(`Process started: ${status}`);
+                }
+                
+                if (processStartTime && data.voltaje_banco !== undefined) {
+                    const seconds = (Date.now() - processStartTime) / 1000;
+                    document.getElementById('tiempo_proceso').innerHTML = seconds.toFixed(1) + '<span class="card-unit"> s</span>';
+                    
+                    if (times.length === 0 || seconds - times[times.length-1] >= 0.8) {
+                        times.push(seconds);
+                        inputVoltages.push(data.voltaje_entrada || 0);
+                        supercapVoltages.push(data.voltaje_banco || 0);
+                        currents.push(current_mA);
+                        powers.push(data.potencia || 0);
+                        
+                        voltajesChart.data.labels = [...times];
+                        voltajesChart.data.datasets[0].data = [...inputVoltages];
+                        voltajesChart.data.datasets[1].data = [...supercapVoltages];
+                        voltajesChart.update();
+                        
+                        potenciasChart.data.labels = [...times];
+                        potenciasChart.data.datasets[0].data = [...currents];
+                        potenciasChart.data.datasets[1].data = [...powers];
+                        potenciasChart.update();
+                        
+                        const tbody = document.getElementById('tablaBody');
+                        if (tbody.children[0] && tbody.children[0].innerHTML.includes('Waiting')) {
+                            tbody.innerHTML = '';
+                        }
+                        const row = tbody.insertRow(0);
+                        row.insertCell(0).textContent = seconds.toFixed(1);
+                        row.insertCell(1).textContent = (data.voltaje_entrada || 0).toFixed(2);
+                        row.insertCell(2).textContent = (data.voltaje_banco || 0).toFixed(2);
+                        row.insertCell(3).textContent = current_mA.toFixed(1);
+                        row.insertCell(4).textContent = (data.potencia || 0).toFixed(2);
+                        row.insertCell(5).innerHTML = `<span class="status-${status.toLowerCase()}">${status}</span>`;
+                        
+                        while (tbody.children.length > 100) {
+                            tbody.removeChild(tbody.lastChild);
+                        }
+                    }
+                }
+            } else if ((status === 'COMPLETED' || status === 'INACTIVE') && processActive) {
+                processActive = false;
+                currentMode = null;
+                processStartTime = null;
+                console.log(`Process ended: ${status}`);
+                if (status === 'COMPLETED') {
+                    showToast('Test completed and saved to Firebase!');
+                    loadTestList();
+                }
+            }
+            
+            lastStatus = status;
+        }
+        
+        // ============================================
+        // ACTIVE SESSION MONITOR
+        // ============================================
+        const activeSessionRef = ref(database, '/sesion_activa');
+        onValue(activeSessionRef, (snapshot) => {
+            const data = snapshot.val();
+            if (data && data.voltaje_banco !== undefined) {
+                document.getElementById('statusBadge').className = 'status-badge connected';
+                document.getElementById('statusBadge').innerHTML = 'Firebase Connected';
+                updateDashboard(data);
+            } else {
+                document.getElementById('statusBadge').className = 'status-badge disconnected';
+                document.getElementById('statusBadge').innerHTML = 'Disconnected';
+            }
+        });
+        
+        // ============================================
+        // SEND COMMANDS
+        // ============================================
+        window.sendCommand = async function(type) {
+            const commandRef = ref(database, '/comandos');
+            let command = '';
+            if (type === 'carga') command = 'INICIAR_CARGA';
+            else if (type === 'descarga') command = 'INICIAR_DESCARGA';
+            else if (type === 'parar') command = 'PARAR_TODO';
+            
+            try {
+                await set(commandRef, { comando: command, timestamp: Date.now(), enviado: true });
+                showToast(`Command ${command} sent`);
+                if (type !== 'parar') {
+                    processActive = false;
+                    setTimeout(() => resetCurrentProcess(), 500);
+                }
+            } catch (error) {
+                showToast('Error sending command');
+                console.error(error);
+            }
+        };
+        
+        // ============================================
+        // LOAD TEST LIST (CORREGIDO)
+        // ============================================
+        async function loadTestList() {
+            const historyRef = ref(database, '/historial');
+            const snapshot = await get(historyRef);
+            const history = snapshot.val() || {};
+            
+            console.log("History data:", history);
+            
+            savedTests = Object.keys(history).map(key => ({ 
+                id: key, 
+                ...history[key],
+                timestamp: parseInt(key.split('_')[0]) || 0
+            })).sort((a, b) => b.timestamp - a.timestamp);
+            
+            const select = document.getElementById('historialSelect');
+            select.innerHTML = '<option value="">-- Select a test --</option>';
+            
+            let testsAdded = 0;
+            
+            for (const test of savedTests) {
+                let pointsCount = 0;
+                let hasPoints = false;
+                
+                if (test.puntos) {
+                    if (Array.isArray(test.puntos)) {
+                        pointsCount = test.puntos.length;
+                        hasPoints = pointsCount > 0;
+                    } else if (typeof test.puntos === 'object') {
+                        pointsCount = Object.keys(test.puntos).length;
+                        hasPoints = pointsCount > 0;
+                    }
+                }
+                
+                console.log(`Test ${test.id}: ${pointsCount} points, hasPoints: ${hasPoints}`);
+                
+                // 🔥 AHORA SOLO VERIFICA QUE TENGA PUNTOS
+                if (hasPoints) {
+                    const option = document.createElement('option');
+                    option.value = test.id;
+                    
+                    let type = 'UNKNOWN';
+                    let typeIcon = '';
+                    
+                    if (test.tipo === 'carga') {
+                        type = 'CHARGE';
+                        typeIcon = '⚡';
+                        option.className = 'charge-option';
+                    } else if (test.tipo === 'descarga') {
+                        type = 'DISCHARGE';
+                        typeIcon = '🔋';
+                        option.className = 'discharge-option';
+                    } else if (test.id.includes('carga')) {
+                        type = 'CHARGE';
+                        typeIcon = '⚡';
+                        option.className = 'charge-option';
+                    } else if (test.id.includes('descarga')) {
+                        type = 'DISCHARGE';
+                        typeIcon = '🔋';
+                        option.className = 'discharge-option';
+                    }
+                    
+                    let fechaStr = '';
+                    if (test.timestamp && test.timestamp > 0) {
+                        const fecha = new Date(test.timestamp);
+                        fechaStr = fecha.toLocaleString();
+                    } else {
+                        fechaStr = test.id.substring(0, 20);
+                    }
+                    
+                    let estadoStr = test.estado || 'COMPLETED';
+                    option.textContent = `${typeIcon} ${type} | ${pointsCount} pts | ${estadoStr} | ${fechaStr}`;
+                    select.appendChild(option);
+                    testsAdded++;
+                }
+            }
+            
+            console.log(`Loaded ${testsAdded} tests from Firebase (${savedTests.length} total)`);
+            
+            if (testsAdded === 0) {
+                const option = document.createElement('option');
+                option.value = "";
+                option.textContent = "-- No tests with data found --";
+                option.disabled = true;
+                select.appendChild(option);
+            }
+        }
+        
+        // ============================================
+        // LOAD SELECTED TEST (CORREGIDO)
+        // ============================================
+        window.loadTest = async function() {
+            const id = document.getElementById('historialSelect').value;
+            if (!id) {
+                document.getElementById('statsPanel').style.display = 'none';
+                document.getElementById('histGraficas').style.display = 'none';
+                document.getElementById('histTablaContainer').style.display = 'none';
+                return;
+            }
+            
+            currentTestId = id;
+            const testRef = ref(database, `/historial/${id}`);
+            const snapshot = await get(testRef);
+            const test = snapshot.val();
+            
+            console.log("Test loaded:", test);
+            
+            if (test && test.puntos) {
+                document.getElementById('statsPanel').style.display = 'block';
+                
+                let puntosArray = [];
+                if (Array.isArray(test.puntos)) {
+                    puntosArray = test.puntos;
+                } else if (typeof test.puntos === 'object') {
+                    const keys = Object.keys(test.puntos).sort((a,b) => {
+                        const numA = parseInt(a.split('_')[1]) || 0;
+                        const numB = parseInt(b.split('_')[1]) || 0;
+                        return numA - numB;
+                    });
+                    for (const key of keys) {
+                        puntosArray.push(test.puntos[key]);
+                    }
+                }
+                
+                console.log(`Points array: ${puntosArray.length} points`);
+                
+                if (puntosArray.length === 0) {
+                    document.getElementById('statsGrid').innerHTML = `<div class="stat-card"><div class="stat-label">No data points</div></div>`;
+                    return;
+                }
+                
+                let lastPoint = puntosArray[puntosArray.length - 1];
+                let firstPoint = puntosArray[0];
+                let duracion = lastPoint.t || puntosArray.length * 5;
+                
+                let maxCurrentA = 0, maxPower = 0, maxVbanco = 0;
+                let minVbanco = 999;
+                for (const point of puntosArray) {
+                    const currentA = point.i || 0;
+                    if (currentA > maxCurrentA) maxCurrentA = currentA;
+                    if ((point.p || 0) > maxPower) maxPower = point.p || 0;
+                    if ((point.v_banco || 0) > maxVbanco) maxVbanco = point.v_banco || 0;
+                    if ((point.v_banco || 0) < minVbanco && (point.v_banco || 0) > 0) minVbanco = point.v_banco || 0;
+                }
+                
+                let type = test.tipo ? test.tipo.toUpperCase() : (id.includes('carga') ? 'CHARGE' : (id.includes('descarga') ? 'DISCHARGE' : 'UNKNOWN'));
+                
+                document.getElementById('statsGrid').innerHTML = `
+                    <div class="stat-card"><div class="stat-label">Type</div><div class="stat-value ${type === 'CHARGE' ? 'status-charging' : 'status-discharging'}">${type}</div></div>
+                    <div class="stat-card"><div class="stat-label">Duration</div><div class="stat-value">${duracion}s</div></div>
+                    <div class="stat-card"><div class="stat-label">Initial V</div><div class="stat-value">${(firstPoint.v_banco || 0).toFixed(2)}V</div></div>
+                    <div class="stat-card"><div class="stat-label">Final V</div><div class="stat-value">${(lastPoint.v_banco || 0).toFixed(2)}V</div></div>
+                    <div class="stat-card"><div class="stat-label">Max V</div><div class="stat-value">${maxVbanco.toFixed(2)}V</div></div>
+                    <div class="stat-card"><div class="stat-label">Min V</div><div class="stat-value">${minVbanco === 999 ? '--' : minVbanco.toFixed(2)}V</div></div>
+                    <div class="stat-card"><div class="stat-label">Max I</div><div class="stat-value">${(maxCurrentA * 1000).toFixed(1)} mA</div></div>
+                    <div class="stat-card"><div class="stat-label">Max P</div><div class="stat-value">${maxPower.toFixed(2)}W</div></div>
+                `;
+                
+                currentTestData = [];
+                for (const point of puntosArray) {
+                    const currentA = point.i || 0;
+                    currentTestData.push({
+                        tiempo: point.t || 0,
+                        v_entrada: point.v_entrada || 0,
+                        v_banco: point.v_banco || 0,
+                        corriente_mA: (currentA * 1000).toFixed(1),
+                        potencia: point.p || 0
+                    });
+                }
+                
+                if (currentTestData.length > 0) {
+                    document.getElementById('histGraficas').style.display = 'block';
+                    document.getElementById('histTablaContainer').style.display = 'block';
+                    
+                    const tbody = document.getElementById('histTablaBody');
+                    tbody.innerHTML = '';
+                    
+                    for (let i = 0; i < currentTestData.length; i++) {
+                        const point = currentTestData[i];
+                        const row = tbody.insertRow();
+                        row.insertCell(0).textContent = point.tiempo;
+                        row.insertCell(1).textContent = point.v_entrada.toFixed(2);
+                        row.insertCell(2).textContent = point.v_banco.toFixed(2);
+                        row.insertCell(3).textContent = point.corriente_mA;
+                        row.insertCell(4).textContent = point.potencia.toFixed(2);
+                    }
+                    
+                    const timesData = currentTestData.map(d => d.tiempo);
+                    const vEnt = currentTestData.map(d => d.v_entrada);
+                    const vBan = currentTestData.map(d => d.v_banco);
+                    const corr = currentTestData.map(d => parseFloat(d.corriente_mA));
+                    const pots = currentTestData.map(d => d.potencia);
+                    
+                    if (historialChart1) historialChart1.destroy();
+                    if (historialChart2) historialChart2.destroy();
+                    
+                    const ctx1 = document.getElementById('histVoltajesChart').getContext('2d');
+                    historialChart1 = new Chart(ctx1, {
+                        type: 'line',
+                        data: { labels: timesData, datasets: [
+                            { label: 'Input Voltage (V)', data: vEnt, borderColor: '#f39c12', tension: 0.3, fill: false },
+                            { label: 'Supercap Voltage (V)', data: vBan, borderColor: '#2ecc71', tension: 0.3, fill: false }
+                        ]},
+                        options: {
+                            responsive: true,
+                            plugins: { legend: { labels: { color: '#fff' } } },
+                            scales: { 
+                                x: { title: { display: true, text: 'Time (seconds)', color: '#fff' }, ticks: { color: '#fff' } },
+                                y: { ticks: { color: '#fff' }, title: { display: true, text: 'Voltage (V)', color: '#fff' } }
+                            }
+                        }
+                    });
+                    
+                    const ctx2 = document.getElementById('histPotenciaChart').getContext('2d');
+                    historialChart2 = new Chart(ctx2, {
+                        type: 'line',
+                        data: { labels: timesData, datasets: [
+                            { label: 'Current (mA)', data: corr, borderColor: '#3498db', tension: 0.3, fill: false, yAxisID: 'y' },
+                            { label: 'Power (W)', data: pots, borderColor: '#e74c3c', tension: 0.3, fill: false, yAxisID: 'y1' }
+                        ]},
+                        options: {
+                            responsive: true,
+                            plugins: { legend: { labels: { color: '#fff' } } },
+                            scales: {
+                                x: { title: { display: true, text: 'Time (seconds)', color: '#fff' }, ticks: { color: '#fff' } },
+                                y: { ticks: { color: '#fff' }, title: { display: true, text: 'Current (mA)', color: '#fff' } },
+                                y1: { position: 'right', ticks: { color: '#e74c3c' }, title: { display: true, text: 'Power (W)', color: '#e74c3c' } }
+                            }
+                        }
+                    });
+                    
+                    showToast(`Loaded ${currentTestData.length} points from ${type}`);
+                }
+            } else {
+                document.getElementById('statsPanel').style.display = 'none';
+                document.getElementById('histGraficas').style.display = 'none';
+                document.getElementById('histTablaContainer').style.display = 'none';
+                showToast("Test has no data points");
+            }
+        };
+        
+        // ============================================
+        // DELETE TEST
+        // ============================================
+        window.deleteTest = async function() {
+            const select = document.getElementById('historialSelect');
+            const testId = select.value;
+            
+            if (!testId) {
+                showToast("No test selected");
+                return;
+            }
+            
+            if (confirm(`Are you sure you want to delete this test?\n\nThis action cannot be undone.`)) {
+                showToast("Deleting test...");
+                try {
+                    const testRef = ref(database, `/historial/${testId}`);
+                    await remove(testRef);
+                    showToast("Test deleted successfully");
+                    await loadTestList();
+                    document.getElementById('statsPanel').style.display = 'none';
+                    document.getElementById('histGraficas').style.display = 'none';
+                    document.getElementById('histTablaContainer').style.display = 'none';
+                    currentTestId = null;
+                    currentTestData = [];
+                } catch (error) {
+                    showToast("Error deleting test");
+                }
+            }
+        };
+        
+        // ============================================
+        // DOWNLOAD CSV
+        // ============================================
+        window.downloadCSV = function() {
+            if (!currentTestData || currentTestData.length === 0) {
+                showToast("No data to download");
+                return;
+            }
+            
+            const date = new Date().toISOString().slice(0,19).replace(/:/g, '-');
+            const type = currentTestId ? (currentTestId.includes('carga') ? 'CHARGE' : 'DISCHARGE') : 'TEST';
+            
+            function formatNumber(value, decimals) {
+                if (value === undefined || value === null) return '0';
+                return value.toFixed(decimals).replace('.', ',');
+            }
+            
+            const colSeparator = ';';
+            
+            let csvContent = `Time (s)${colSeparator}Input Voltage (V)${colSeparator}Supercap Voltage (V)${colSeparator}Current (mA)${colSeparator}Power (W)\n`;
+            
+            for (const point of currentTestData) {
+                const tiempo = formatNumber(point.tiempo, 1);
+                const vEntrada = formatNumber(point.v_entrada, 2);
+                const vBanco = formatNumber(point.v_banco, 2);
+                let corriente = point.corriente_mA.toString().replace('.', ',');
+                const potencia = formatNumber(point.potencia, 2);
+                
+                csvContent += `${tiempo}${colSeparator}${vEntrada}${colSeparator}${vBanco}${colSeparator}${corriente}${colSeparator}${potencia}\n`;
+            }
+            
+            const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute("download", `Supercapacitor_${type}_${date}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast(`CSV downloaded! ${currentTestData.length} points`);
+        };
+        
+        // ============================================
+        // INITIALIZE
+        // ============================================
+        initCharts();
+        loadTestList();
+        setInterval(loadTestList, 30000);
+        
+        console.log('Dashboard initialized');
+        
+        // Forzar carga inicial
+        setTimeout(() => {
+            loadTestList();
+        }, 2000);
+    </script>
+</body>
+</html>
